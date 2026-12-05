@@ -294,7 +294,7 @@ class LlmAgent:
         for c, p in fs.citation_index().items():
             if p in s and c not in self.seen:
                 self.seen.append(c)
-        return s[:2200]
+        return s[:1400]
 
     def run_arm(self, arm: str, g) -> dict:
         self.calls, self.seen, self.tokens = 0, [], 0
@@ -311,6 +311,11 @@ class LlmAgent:
             "You find the one CFR section that answers a question, using filesystem tools over a "
             "corpus tree laid out as title-<N>/part-<P>/<title>-cfr-<section>.md with INDEX.md files. "
             f"Available tools: {TOOLS_DOC[arm]}. "
+            "Tool argument names are exact: grep_corpus takes {\"pattern\": \"<words from the question>\"}, "
+            "multi_grep takes {\"patterns\": [\"<phrase>\", \"<phrase>\"]}, read_file_range takes "
+            "{\"path\": \"<path from a tool result>\", \"head\": 40}, search_files takes {\"pattern\": \"*.md\"}. "
+            "Every section file starts with frontmatter containing its citation. When a file you read "
+            "or a search result matches the question topic, answer immediately with its citation. "
             "Reply with ONLY one JSON object per turn: {\"tool\": \"<name>\", \"args\": {...}} to call a "
             "tool, or {\"answer_citation\": \"7 CFR 273.9\"} when you have found the section. No other text.")
         msgs = [{"role": "system", "content": sys_prompt},
@@ -342,7 +347,12 @@ class LlmAgent:
                 continue
             msgs.append({"role": "user", "content": "Use a tool or give answer_citation."})
         if commit is None and self.seen:
-            commit = self.seen[-1]
+            from collections import Counter
+            commit = Counter(self.seen).most_common(1)[0][0]
+        if commit is not None and not CITATION_RE.fullmatch(commit.strip()):
+            m = CITATION_RE.search(commit)
+            if m:
+                commit = f"{m.group(1)} CFR {m.group(2)}"
         return {"commit": commit, "calls": self.calls, "seen": list(self.seen),
                 "ranked_citations": None, "tokens": self.tokens}
 
