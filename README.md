@@ -123,6 +123,19 @@ For reference, the 2026-10-12/13 bake-off on `bge-base-en-v1.5`
 (768-dim): free 0.64/0.78/0.84, rerank 0.76/0.94/0.96 — see the
 whitepaper (`whitepaper/ecfr-retrieval-whitepaper.pdf`).
 
+**Round 8 (2026-12-05, branch `experiment/round8-fs-hybrid`):** filesystem
+retrieval as an alternative to one-shot search — browse/glob/read tools
+plus `grep_corpus`/`multi_grep` over a browsable corpus tree
+(`ECFR_MCP_FS=1`), measured as success within a 10-tool-call budget on the
+same frozen 50. Scripted strategy: fs-only 0.20, grep 0.52, hybrid
+(semantic+grep, fused) 0.58 vs semantic top-1 0.60 — the hybrid *finds*
+the gold section 90% of the time (fused R@1 0.64) but its chooser converts
+worse than semantic top-1. A local 4B LLM agent (gemma-4-e4b, $0) did
+worse still. Verdict: filesystem tools are not a replacement retrieval
+path; the fused candidate pool is the only piece worth a follow-up, as
+input to the existing reranker. Full tables and caveats:
+`golden/results-2026-12-05.md`.
+
 Recall is measured on the frozen 50-query golden set (`golden/`), with
 `python golden/eval_server.py`, which runs the server's own code.
 `bge-small` was chosen for its 127 MB download (vs 418 MB for

@@ -312,3 +312,29 @@ section `45 CFR 260.20` returns text with `is_current: true`; unknown citation
 in an environment without the package installed; full stdio smoke test unverified
 in that environment, same caveat as 2026-10-13. (Resolved 2026-10-22: the full
 suite, smoke test included, passes 13/13 in a complete environment.)
+
+## 2026-12-05 — Round 8: filesystem/grep retrieval does NOT replace semantic search; fused candidates are the salvageable piece
+
+**Decision:** Do not adopt the filesystem tool set (browse/glob/read +
+grep_corpus/multi_grep, gated behind ECFR_MCP_FS=1 on branch
+experiment/round8-fs-hybrid) as a retrieval path in the shipped server.
+Production tiers are unchanged. The one follow-up worth measuring later is
+candidate generation: feed the hybrid's fused semantic+grep pool to the
+existing best-tier reranker instead of the dense-only pool.
+
+**Evidence:** Frozen 50-question golden set, success = committing to the
+gold section within a 10-tool-call budget (Arm A = shipped free tier,
+bge-small, reproduced exactly at 0.60/0.78/0.80 R@1/3/5). Scripted
+deterministic strategy: fs-only 0.20 success (gold seen 0.42), grep-only
+0.52 (R@5 0.70), hybrid 0.58 success but gold seen 0.90 and fused R@1 0.64
+— the hybrid finds more and chooses worse. Paraphrase slice: semantic 0.42
+beats hybrid 0.33 and grep 0.25 under the scripted strategy. LLM agent arm
+(local google/gemma-4-e4b on the Mac Studio, $0 spend) scored below the
+scripted strategy on every agentic arm; it is a small-model data point,
+not a ceiling. Full tables: golden/results-2026-12-05.md.
+
+**Why not more:** The hypothesis was that agent-native file tools would
+beat a bespoke search API. Browse-only collapsed exactly where predicted
+(no content search in the official FS tool set), grep is keyword-bound on
+paraphrase (the known frontier since Round 3), and the hybrid's bottleneck
+is adjudication among candidates — the job the reranker already does.
