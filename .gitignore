@@ -16,3 +16,6 @@ corpus-src/
 data/corpus/
 data/.corpus-extract.lock
 *.spent
+
+# generated fs-corpus tree (build/export_fs_corpus.py)
+fs-corpus/

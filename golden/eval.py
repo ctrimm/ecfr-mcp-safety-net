@@ -26,10 +26,6 @@ def main() -> int:
     ap.add_argument("--vectors", required=True, help="vectors.npz from build_vectors.py")
     ap.add_argument("--golden", default=str(Path(__file__).parent / "eval.json"))
     ap.add_argument("--model", default=None, help="query encoder (default: the model in manifest.json next to the index)")
-    ap.add_argument("--query-prompt", default=None,
-                    help="prompt_name for query encoding (e.g. 'SearchQuery' for google/embeddinggemma-2)")
-    ap.add_argument("--db", default=None,
-                    help="path to meta.sqlite for citation fast-path (default: <vectors_dir>/meta.sqlite)")
     ap.add_argument("--cite", action="store_true",
                     help="resolve exact-citation queries by direct lookup first, as the server's free tier does")
     args = ap.parse_args()
@@ -43,21 +39,18 @@ def main() -> int:
     Vn = V / np.linalg.norm(V, axis=1, keepdims=True)
     path_to_idx = {p: i for i, p in enumerate(paths)}
 
-    model = SentenceTransformer(args.model, trust_remote_code=True)
+    model = SentenceTransformer(args.model)
     cite_re = re.compile(r"(\d+)\s+CFR\s+([\w.]+)", re.IGNORECASE)  # same as ecfr_mcp.retrieval.CITATION_RE
     by_cite = {}
     if args.cite:
-        db_path = Path(args.db) if args.db else Path(args.vectors).parent / "meta.sqlite"
-        with sqlite3.connect(db_path) as con:
+        with sqlite3.connect(Path(args.vectors).parent / "meta.sqlite") as con:
             by_cite = dict(con.execute("SELECT citation, path FROM docs WHERE is_current=1"))
+        con.close()
 
     goldens = json.load(open(args.golden))
     results = []
     for g in goldens:
-        encode_kw = {"normalize_embeddings": True}
-        if args.query_prompt:
-            encode_kw["prompt_name"] = args.query_prompt
-        q = model.encode([g["query"]], **encode_kw)[0]
+        q = model.encode([g["query"]], normalize_embeddings=True)[0]
         sims = Vn @ q
         ranked = np.argsort(-sims)
         want = g["expected_path"]
